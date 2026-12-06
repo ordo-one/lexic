@@ -103,12 +103,16 @@ struct BijectionMacro: PeerMacro {
         /// https://github.com/swiftlang/swift/issues/86208 , we emit `copy` only if a generic
         /// constraint is specified. we cannot emit it unconditionally, as it will crash the
         /// compiler if the type is a tuple type :(
+        ///
+        /// Note: the fallback is `case _` rather than `default`, because the compiler warns
+        /// that a `default` will never be executed when the cases already cover every value,
+        /// such as `true` and `false` for a `Bool`. it does not warn about `case _`.
         let initializer: DeclSyntax = """
         \(decl.attributes.mirroredAsMemberForMember)\(decl.modifiers)\
         init?(\(raw: configuration.label) $value: borrowing \(type)) {
             switch\(raw: configuration.where != nil ? " copy" : "") $value {
             \(raw: rows.lazy.map { "case \($1): self = \($0)" }.joined(separator: "\n    "))
-            default: return nil
+            case _: return nil
             }
         }
         """

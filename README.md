@@ -58,7 +58,7 @@ extension Enum {
             self = .b
         case "c":
             self = .c
-        default:
+        case _:
             return nil
         }
     }
@@ -88,7 +88,7 @@ extension Enum {
             self = .b
         case 3:
             self = .c
-        default:
+        case _:
             return nil
         }
     }
@@ -124,7 +124,7 @@ extension Enum {
             self = .b
         case "C":
             self = .c
-        default:
+        case _:
             return nil
         }
     }
