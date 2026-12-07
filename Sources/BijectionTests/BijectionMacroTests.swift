@@ -40,6 +40,17 @@ import Testing
         }
     }
 
+    enum Toggle: CaseIterable, Equatable {
+        case on, off
+
+        @Bijection var value: Bool {
+            switch self {
+            case .on: true
+            case .off: false
+            }
+        }
+    }
+
     @Test static func RoundtrippingGeneric() {
         for `case`: Enum in Enum.allCases {
             #expect(Enum.init(`case`.description[...]) == `case`)
@@ -53,6 +64,11 @@ import Testing
     @Test static func RoundtrippingTuple() {
         for `case`: Enum in Enum.allCases {
             #expect(Enum.init(bytes: `case`.bytes) == `case`)
+        }
+    }
+    @Test static func RoundtrippingExhaustive() {
+        for `case`: Toggle in Toggle.allCases {
+            #expect(Toggle.init(`case`.value) == `case`)
         }
     }
     @Test static func RoundtrippingWithLabel() {

@@ -28,7 +28,7 @@
 ///         self = .ok
 ///     case 404:
 ///         self = .notFound
-///     default:
+///     case _:
 ///         return nil
 ///     }
 /// }
