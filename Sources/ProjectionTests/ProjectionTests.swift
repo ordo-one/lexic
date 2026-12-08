@@ -90,4 +90,27 @@ import Testing
         #expect(Parenthesized.other(nil).tag == nil)
         #expect(Parenthesized.plain.tag == nil)
     }
+
+    @Test static func ImplicitlyUnwrappedPayload() {
+        let tagItem: String? = ImplicitlyUnwrapped.item(89).tag
+        #expect(tagItem == "89")
+
+        let tagOther: String? = ImplicitlyUnwrapped.other("").tag
+        #expect(tagOther == nil)
+
+        #expect(ImplicitlyUnwrapped.item(nil).tag == nil)
+        #expect(ImplicitlyUnwrapped.other(nil).tag == nil)
+        #expect(ImplicitlyUnwrapped.plain.tag == nil)
+    }
+
+    @Test static func ImplicitlyUnwrappedPayloadUnflattened() {
+        let tagItem: String?? = ImplicitlyUnwrappedUnflattened.item(89).tag
+        #expect(tagItem == .some(.some("89")))
+
+        let tagNil: String?? = ImplicitlyUnwrappedUnflattened.item(nil).tag
+        #expect(tagNil == nil)
+
+        let tagPlain: String?? = ImplicitlyUnwrappedUnflattened.plain.tag
+        #expect(tagPlain == nil)
+    }
 }

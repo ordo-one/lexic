@@ -70,11 +70,22 @@ extension ProjectionMacro: MemberMacro {
             )
         }
 
-        let propertyType: TypeSyntax = if configuration.flatten,
-            returnType.isOptional {
-            returnType
+        //  The implicit-unwrap marker of a `T!` return is only allowed at the top level of a
+        //  declaration’s type, so the property spells it `T?`.
+        let projectedType: TypeSyntax
+        if  let unwrapped: ImplicitlyUnwrappedOptionalTypeSyntax = returnType.as(
+                ImplicitlyUnwrappedOptionalTypeSyntax.self
+            ) {
+            projectedType = .init(OptionalTypeSyntax(wrappedType: unwrapped.wrappedType))
         } else {
-            "\(returnType)?"
+            projectedType = returnType
+        }
+
+        let propertyType: TypeSyntax = if configuration.flatten,
+            projectedType.isOptional {
+            projectedType
+        } else {
+            "\(projectedType)?"
         }
 
         let projectionProperty: DeclSyntax = """
