@@ -27,4 +27,9 @@ import Testing
     @Test static func UnsugaredPayload() {
         #expect(Unsugared.defaulted == .defaulted(89))
     }
+
+    @Test static func ImplicitlyUnwrappedPayload() {
+        #expect(ImplicitlyUnwrapped.reset == .reset(nil))
+        #expect(ImplicitlyUnwrapped.labeled == .labeled(value: nil))
+    }
 }

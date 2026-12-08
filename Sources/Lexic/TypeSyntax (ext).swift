@@ -129,8 +129,14 @@ extension TypeSyntax {
         return false
     }
 
+    /// Indicates if this type is spelled as an optional, `T?` or `T!`, looking through
+    /// attributes and redundant parentheses. The spelling `Optional<T>` is not recognized; see
+    /// ``isUnsugaredOptional``.
     public var isOptional: Bool {
         if  self.is(OptionalTypeSyntax.self) {
+            return true
+        }
+        if  self.is(ImplicitlyUnwrappedOptionalTypeSyntax.self) {
             return true
         }
         if  let attributed: AttributedTypeSyntax = self.as(AttributedTypeSyntax.self) {
