@@ -235,9 +235,10 @@ extension TypeSyntax {
         return false
     }
 
-    /// The type this optional type wraps, whether spelled `T?`, `T!`, or `Optional<T>`,
-    /// looking through attributes and redundant parentheses, or nil if this type is not an
-    /// optional.
+    /// The type this optional type wraps, whether spelled `T?` or `T!`, looking through
+    /// attributes and redundant parentheses, or nil if this type is not an optional. Only one
+    /// layer is unwrapped. The spelling `Optional<T>` is deliberately not recognized, as it
+    /// can be shadowed; see ``isUnsugaredOptional``.
     public var wrapped: TypeSyntax? {
         if  let optional: OptionalTypeSyntax = self.as(OptionalTypeSyntax.self) {
             return optional.wrappedType
@@ -246,20 +247,6 @@ extension TypeSyntax {
                 ImplicitlyUnwrappedOptionalTypeSyntax.self
             ) {
             return optional.wrappedType
-        }
-        if  self.isUnsugaredOptional {
-            let arguments: GenericArgumentListSyntax?
-            if  let identifier: IdentifierTypeSyntax = self.as(IdentifierTypeSyntax.self) {
-                arguments = identifier.genericArgumentClause?.arguments
-            } else if
-                let member: MemberTypeSyntax = self.as(MemberTypeSyntax.self) {
-                arguments = member.genericArgumentClause?.arguments
-            } else {
-                arguments = nil
-            }
-            if  case .type(let wrapped)? = arguments?.first?.argument {
-                return wrapped
-            }
         }
         if  let attributed: AttributedTypeSyntax = self.as(AttributedTypeSyntax.self) {
             return attributed.baseType.wrapped

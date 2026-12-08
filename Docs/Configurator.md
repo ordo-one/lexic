@@ -73,7 +73,7 @@ public init(
     await self.init(
         foo: foo,
         bar: bar,
-        body: { (inout Self) throws(Never) -> () in }
+        body: { (_: inout Self) throws(Swift.Never) -> () in }
     )
 }
 ```
@@ -93,12 +93,15 @@ The generated peer initializer copies all parameters preceding the final closure
 preserving their external argument labels, internal parameter names, type annotations,
 parameter attributes (such as `@escaping` or `@Sendable`), and default argument expressions.
 In the delegating `self.init` call, parameters with wildcard (`_`) labels are passed unlabeled,
-labeled parameters are passed using their external argument label, and `inout` parameters are
-prefixed with `&`. For the final argument, the macro synthesizes an empty closure literal
-annotated with `throws(Never)` whose parameter list matches the arity and types of the closure
-parameter. Because Swift does not allow forwarding a variadic parameter directly to another
-variadic parameter, the macro rejects initializers containing variadic parameters with a
-diagnostic.
+labeled parameters are passed using their external argument label, `inout` parameters are
+prefixed with `&`, and `@autoclosure` parameters are invoked, with `try` or `await` as their
+type requires, since passing one on unevaluated would wrap it in another autoclosure. For the
+final argument, the macro synthesizes an empty closure literal annotated with
+`throws(Swift.Never)`, qualified so that a type named `Never` in the user’s module cannot
+shadow it, whose parameter list matches the arity and types of the closure parameter,
+including a variadic element. Because Swift does not allow forwarding a variadic parameter
+directly to another variadic parameter, the macro rejects initializers whose preceding
+parameters are variadic with a diagnostic.
 
 The peer declaration also preserves the access control modifier, failability (`init?` or
 `init!`), and applicable attributes (such as `@inlinable` and `@available`, excluding
@@ -120,24 +123,37 @@ shorter initializer as a designated one cannot be told apart by syntax, and is n
 To handle generic error parameters without performing surgery on generic `where` clauses,
 `Lexic` provides `TypeSyntax.contains(symbol:)` and
 `GenericRequirementSyntax.contains(symbol:)`. When the trailing closure throws a typed error
-`E` declared as a generic parameter on the initializer, the macro uses these helpers to check
+`E` declared as a generic parameter on the initializer (looking through redundant parentheses,
+as in `throws((E))`), the macro uses these helpers to check
 whether `E` is referenced in any preceding parameter types, inherited generic constraints, or
 `where` clause requirements. Since the empty closure substitutes `Never` for `E`, the macro
 also requires that `E` itself carry no inherited constraint; the compiler infers `E: Error`
 from `throws(E)`, and a constraint spelled out as `Error` cannot be verified to refer to
-`Swift.Error`. If `E` appears only as the thrown error type, the macro drops `E`
+`Swift.Error`, whether it is spelled inline or in the `where` clause. If `E` appears only as
+the thrown error type, the macro drops `E`
 from the peer initializer’s generic parameter list (removing the generic parameter clause
 entirely if `E` was the only generic parameter) while leaving any remaining generic parameters
 and the `where` clause untouched. If `E` is constrained in the `where` clause or referenced by
 another parameter, the macro refuses to strip `E` and emits a diagnostic.
 
+Any other generic parameter must remain inferable once the closure is gone. The compiler
+counts a generic parameter as used when it appears in a parameter type, the thrown error type,
+another generic parameter’s constraint, or a same-type requirement, but not when it is only
+constrained (`where T: Equatable`). If a generic parameter appears in none of these places,
+the closure was its only use, and the macro refuses the initializer with a diagnostic, as there
+is no type it could choose in its place. Nothing inside the signature can shadow a generic
+parameter, so this check is sound by syntax.
+
 If the original initializer is `async`, the generated peer initializer is also `async` and
 delegates with `await self.init(...)`. When the original initializer throws `E` and `E` is
 substituted with `Never` by the empty closure, the peer initializer omits `throws` entirely.
 Likewise, if the original initializer uses `rethrows` and has no other throwing closure
-parameters (an optional throwing closure counts, as Swift lets it drive `rethrows`), the peer
-initializer omits `rethrows` and becomes non-throwing, since Swift does
-not permit `rethrows` on declarations without throwing closure parameters. If the initializer
+parameters, the peer initializer omits `rethrows` and becomes non-throwing, since Swift does
+not permit `rethrows` on declarations without throwing closure parameters. A throwing closure
+wrapped in any number of optionals counts, as Swift lets it drive `rethrows`; the macro looks
+through every `?` and `!` layer, but not through the spelling `Optional<T>`, which could refer
+to a shadowing type, so a `rethrows` initializer with a preceding parameter spelled that way
+is refused. If the initializer
 has earlier throwing closure parameters or uses unconditional untyped `throws`, the generated
 peer retains the remaining `throws` or `rethrows` clause and delegates using `try self.init(...)`.
 
@@ -154,7 +170,10 @@ following situations:
 -   The final parameter type is a non-throwing closure, in which case the diagnostic should
     instruct the user to provide a default argument (`= { _ in }`) instead.
 -   The closure’s generic error parameter is referenced in another parameter, constrained in
-    a `where` clause, or carries an inherited constraint of its own.
+    a `where` clause, or carries an inherited constraint of its own. A constraint spelled
+    `Error` gets the same diagnostic inline and in the `where` clause.
+-   Another generic parameter is used only by the closure.
+-   The initializer uses `rethrows` and a preceding parameter is spelled `Optional<T>`.
 -   Any preceding parameter is variadic.
 -   The initializer is a protocol requirement.
 -   The initializer is marked `@MainActor`.

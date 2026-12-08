@@ -80,4 +80,42 @@ import Testing
         let present: OptionalClosure = .init(x: 14, first: { 15 })
         #expect(present.y == 15)
     }
+
+    @Test static func ShadowedNever() {
+        let shadowed: Shadowed = .init(x: 16)
+        #expect(shadowed.x == 16)
+    }
+
+    @Test static func NestedOptionalThrowingClosure() throws {
+        let absent: NestedOptional = .init(x: 17, first: nil)
+        #expect(absent.y == 0)
+
+        let present: NestedOptional = .init(x: 17, first: { 18 })
+        #expect(present.y == 18)
+
+        #expect(throws: Other.Failure.self) {
+            try NestedOptional.init(x: 17, first: { throw Other.Failure.init() })
+        }
+    }
+
+    @Test static func VariadicClosureParameter() {
+        let variadic: Variadic = .init(x: 19)
+        #expect(variadic.x == 19)
+    }
+
+    @Test static func AutoclosureParameters() throws {
+        let autoclosure: Autoclosure = .init(x: 20, y: 21)
+        #expect(autoclosure.x == 20)
+        #expect(autoclosure.y == 21)
+
+        func fail() throws -> Int { throw Autoclosure.Failure.init() }
+        #expect(throws: Autoclosure.Failure.self) {
+            try Autoclosure.init(x: try fail(), y: 21)
+        }
+    }
+
+    @Test static func ParenthesizedError() {
+        let parenthesized: Parenthesized = .init(x: 22)
+        #expect(parenthesized.x == 22)
+    }
 }

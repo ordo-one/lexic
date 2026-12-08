@@ -23,7 +23,7 @@
 ///
 /// ```swift
 /// init(name: String) {
-///     self.init(name: name, body: { (_: inout Self) throws(Never) -> () in })
+///     self.init(name: name, body: { (_: inout Self) throws(Swift.Never) -> () in })
 /// }
 /// ```
 ///
@@ -31,9 +31,11 @@
 /// mirrored attributes such as `@available`, `@inlinable`, and `@_spi`. Actor isolation is not
 /// mirrored, and an initializer marked `@MainActor` is refused. If the closure’s error type
 /// is a generic parameter of the initializer that is not referenced anywhere else in the
-/// signature, and that carries no constraint of its own, it is removed from the peer. If the initializer uses `rethrows` and has no other throwing
-/// closure parameters, optional or not, the peer does not throw. Otherwise the peer keeps the
-/// original throws clause and delegates with `try`.
+/// signature, and that carries no constraint of its own, it is removed from the peer; any
+/// other generic parameter that only the closure uses is refused, as the peer could not infer
+/// it. If the initializer uses `rethrows` and has no other throwing closure parameters,
+/// optional or not, the peer does not throw. Otherwise the peer keeps the original throws
+/// clause and delegates with `try`.
 ///
 /// > Note: The `convenience` modifier is inserted automatically when the initializer is
 /// declared directly inside a class. Inside an extension of a class, write `convenience`

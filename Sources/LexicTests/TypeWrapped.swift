@@ -13,11 +13,15 @@ import Testing
     }
     @Test static func Unsugared() {
         let type: TypeSyntax = "Optional<Int>"
-        #expect(type.wrapped.map { "\($0.trimmed)" } == "Int")
+        #expect(type.wrapped == nil)
     }
     @Test static func Qualified() {
         let type: TypeSyntax = "Swift.Optional<Int>"
-        #expect(type.wrapped.map { "\($0.trimmed)" } == "Int")
+        #expect(type.wrapped == nil)
+    }
+    @Test static func Nested() {
+        let type: TypeSyntax = "Int??"
+        #expect(type.wrapped.map { "\($0.trimmed)" } == "Int?")
     }
     @Test static func Attributed() {
         let type: TypeSyntax = "@escaping (() throws -> Int)?"

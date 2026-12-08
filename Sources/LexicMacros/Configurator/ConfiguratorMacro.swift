@@ -92,7 +92,9 @@ extension ConfiguratorMacro: PeerMacro {
         //  initializer, which can be substituted with `Never` and removed from the peer.
         let error: GenericParameterSyntax?
         if  let generics: GenericParameterClauseSyntax = decl.genericParameterClause,
-            let type: IdentifierTypeSyntax = thrown.type?.as(IdentifierTypeSyntax.self),
+            let type: IdentifierTypeSyntax = thrown.type?.unparenthesized.as(
+                IdentifierTypeSyntax.self
+            ),
             case nil = type.genericArgumentClause {
             error = generics.parameters.first { $0.name.unescaped == type.name.unescaped }
         } else {
@@ -150,6 +152,19 @@ extension ConfiguratorMacro: PeerMacro {
                     .requirements {
                 for requirement: GenericRequirementSyntax in requirements
                     where requirement.contains(symbol: symbol) {
+                    if  case .conformanceRequirement(let constraint) = requirement.requirement,
+                        let constrained: IdentifierTypeSyntax = constraint.leftType
+                            .unparenthesized.as(IdentifierTypeSyntax.self),
+                        case nil = constrained.genericArgumentClause,
+                        constrained.name.unescaped == symbol,
+                        constraint.rightType.isSuspectedError {
+                        let spelling: String = "\(symbol): \(constraint.rightType.trimmed)"
+                        context[.error, requirement] = """
+                        constraint ‘\(spelling)’ is inferred from ‘throws(\(symbol))’ and \
+                        cannot be verified by ‘@Configurator’; remove it
+                        """
+                        return []
+                    }
                     context[.error, requirement] = """
                     error type ‘\(symbol)’ of configuration closure is constrained in a \
                     ‘where’ clause and cannot be removed from the generated initializer
@@ -171,8 +186,32 @@ extension ConfiguratorMacro: PeerMacro {
 
         //  Determine the effects of the peer initializer.
         let effects: FunctionEffectSpecifiersSyntax? = decl.signature.effectSpecifiers
+
+        //  Whether the peer can keep `rethrows` depends on whether an earlier parameter is a
+        //  throwing closure, which may be wrapped in any number of optionals. The spelling
+        //  `Optional<T>` could refer to a shadowing type, so it is refused rather than
+        //  looked through.
+        if  case .keyword(.rethrows)? = effects?.throwsClause?.throwsSpecifier.tokenKind {
+            for parameter: FunctionParameterSyntax in preceding {
+                var type: TypeSyntax? = parameter.type
+                while let layer: TypeSyntax = type {
+                    if  layer.isUnsugaredOptional {
+                        context[.error, layer] = """
+                        spelling ‘\(layer.trimmed)’ is not recognized, as it could refer to a \
+                        type other than ‘Swift.Optional’; spell it with ‘?’ instead
+                        """
+                        return []
+                    }
+                    type = layer.wrapped
+                }
+            }
+        }
+
         let otherThrowingClosures: Bool = preceding.contains {
-            let type: TypeSyntax = $0.type.wrapped ?? $0.type
+            var type: TypeSyntax = $0.type
+            while let wrapped: TypeSyntax = type.wrapped {
+                type = wrapped
+            }
             return type.function?.effectSpecifiers?.throwsClause != nil
         }
 
@@ -184,7 +223,9 @@ extension ConfiguratorMacro: PeerMacro {
 
             case .keyword(.throws):
                 if  let error: GenericParameterSyntax,
-                    let type: IdentifierTypeSyntax = clause.type?.as(IdentifierTypeSyntax.self),
+                    let type: IdentifierTypeSyntax = clause.type?.unparenthesized.as(
+                        IdentifierTypeSyntax.self
+                    ),
                     case nil = type.genericArgumentClause,
                     type.name.unescaped == error.name.unescaped {
                     throwsClause = nil
@@ -206,6 +247,35 @@ extension ConfiguratorMacro: PeerMacro {
             }
         } else {
             throwsClause = nil
+        }
+
+        //  A generic parameter that only the configuration closure used could not be inferred
+        //  by the peer. The compiler counts a generic parameter as used when it appears in a
+        //  parameter type, the thrown type, another generic parameter’s constraint, or a
+        //  same-type requirement, but not when it is merely constrained.
+        if  let clause: GenericParameterClauseSyntax = generics {
+            for parameter: GenericParameterSyntax in clause.parameters {
+                let symbol: String = .init(parameter.name.unescaped)
+                if  preceding.contains(where: { $0.type.contains(symbol: symbol) }) {
+                    continue
+                }
+                if  case true? = throwsClause?.type?.contains(symbol: symbol) {
+                    continue
+                }
+                if  clause.parameters.contains(where: { $0.references(symbol: symbol) }) {
+                    continue
+                }
+                if  case true? = decl.genericWhereClause?.requirements.contains(
+                        where: { $0.uses(symbol: symbol) }
+                    ) {
+                    continue
+                }
+                context[.error, parameter] = """
+                generic parameter ‘\(symbol)’ is only used by the configuration closure, and \
+                could not be inferred by the generated initializer
+                """
+                return []
+            }
         }
 
         let async: Bool = effects?.asyncSpecifier != nil
@@ -250,7 +320,23 @@ extension ConfiguratorMacro: PeerMacro {
 
         var arguments: [String] = preceding.map {
             let name: TokenSyntax = $0.secondName ?? $0.firstName
-            let reference: String = $0.type.`inout` ? "&\(name.text)" : name.text
+            let reference: String
+            if  $0.type.`inout` {
+                reference = "&\(name.text)"
+            } else if $0.type.autoclosure {
+                //  Forwarding the autoclosure itself would wrap it in another autoclosure.
+                let effects: TypeEffectSpecifiersSyntax? = $0.type.function?.effectSpecifiers
+                var call: String = "\(name.text)()"
+                if  effects?.asyncSpecifier != nil {
+                    call = "await \(call)"
+                }
+                if  effects?.throwsClause != nil {
+                    call = "try \(call)"
+                }
+                reference = call
+            } else {
+                reference = name.text
+            }
             if  case .wildcard = $0.firstName.tokenKind {
                 return reference
             } else {
@@ -259,10 +345,10 @@ extension ConfiguratorMacro: PeerMacro {
         }
 
         let closureParameters: String = function.parameters.map {
-            "_: \($0.type.trimmed)"
+            "_: \($0.type.trimmed)\($0.ellipsis?.text ?? "")"
         }.joined(separator: ", ")
 
-        let closureLiteral: String = "{ (\(closureParameters)) throws(Never) -> () in }"
+        let closureLiteral: String = "{ (\(closureParameters)) throws(Swift.Never) -> () in }"
 
         if  case .wildcard = closure.firstName.tokenKind {
             arguments.append(closureLiteral)
