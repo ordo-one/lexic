@@ -1,5 +1,6 @@
-import Lexic
+@_spi(testable) import LexicMacros
 import SwiftSyntax
+import SwiftSyntaxBuilder
 import Testing
 
 @Suite struct TypeIsVoid {

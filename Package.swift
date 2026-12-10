@@ -85,6 +85,13 @@ let package: Package = .init(
                 .target(name: "Lexic"),
             ]
         ),
+        .testTarget(
+            name: "LexicMacrosTests",
+            dependencies: [
+                .target(name: "LexicMacros"),
+                .product(name: "SwiftSyntaxBuilder", package: "swift-syntax"),
+            ]
+        ),
         .target(
             name: "Configurator",
             dependencies: [

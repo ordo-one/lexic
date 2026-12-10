@@ -94,9 +94,9 @@ preserving their external argument labels, internal parameter names, type annota
 parameter attributes (such as `@escaping` or `@Sendable`), and default argument expressions.
 In the delegating `self.init` call, parameters with wildcard (`_`) labels are passed unlabeled,
 labeled parameters are passed using their external argument label, `inout` parameters are
-prefixed with `&`, and `@autoclosure` parameters are invoked, with `try` or `await` as their
-type requires, since passing one on unevaluated would wrap it in another autoclosure. For the
-final argument, the macro synthesizes an empty closure literal annotated with
+prefixed with `&`, `@autoclosure` parameters are invoked, with `try` or `await` as their
+type requires, since passing one on unevaluated would wrap it in another autoclosure, and
+parameter packs are forwarded as `repeat each`. For the final argument, the macro synthesizes an empty closure literal annotated with
 `throws(Swift.Never)`, qualified so that a type named `Never` in the user’s module cannot
 shadow it, whose parameter list matches the arity and types of the closure parameter,
 including a variadic element. Because Swift does not allow forwarding a variadic parameter
@@ -169,6 +169,8 @@ following situations:
     `Void`, which the macro cannot distinguish from a shadowing type.
 -   The final parameter type is a non-throwing closure, in which case the diagnostic should
     instruct the user to provide a default argument (`= { _ in }`) instead.
+-   The final parameter is an `@autoclosure`, which takes no arguments and so has nothing to
+    configure.
 -   The closure’s generic error parameter is referenced in another parameter, constrained in
     a `where` clause, or carries an inherited constraint of its own. A constraint spelled
     `Error` gets the same diagnostic inline and in the `where` clause.

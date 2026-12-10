@@ -118,4 +118,12 @@ import Testing
         let parenthesized: Parenthesized = .init(x: 22)
         #expect(parenthesized.x == 22)
     }
+
+    @Test static func ParameterPack() {
+        let pack: Pack = .init(x: 23, "a", true)
+        #expect(pack.count == 3)
+
+        let empty: Pack = .init()
+        #expect(empty.count == 0)
+    }
 }

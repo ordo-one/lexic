@@ -49,6 +49,13 @@ extension ConfiguratorMacro: PeerMacro {
             return []
         }
 
+        if  closure.type.autoclosure {
+            context[.error, closure.type] = """
+            configuration closure cannot be an autoclosure, as it takes no arguments to configure
+            """
+            return []
+        }
+
         guard function.returnClause.type.isVoid else {
             if  let diagnostic: String = function.returnClause.type.isUnsugaredVoidDiagnostic {
                 context[.error, function.returnClause.type] = diagnostic
@@ -334,6 +341,8 @@ extension ConfiguratorMacro: PeerMacro {
                     call = "try \(call)"
                 }
                 reference = call
+            } else if $0.type.isPackExpansion {
+                reference = "repeat each \(name.text)"
             } else {
                 reference = name.text
             }
